@@ -1,0 +1,10 @@
+{
+  "id": "native-graph-idle-animation",
+  "name": "Native Graph Idle Animation",
+  "version": "1.1.1",
+  "minAppVersion": "1.4.0",
+  "description": "Adds subtle, continuous, drift-free idle breathing animation to Obsidian's native 2D Graph View while preserving layout and Graph Styler compatibility.",
+  "author": "samet-kacar",
+  "authorUrl": "https://github.com/samet-kacar",
+  "isDesktopOnly": false
+}
