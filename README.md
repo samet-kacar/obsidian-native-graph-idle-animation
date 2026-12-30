@@ -7,8 +7,10 @@ Add subtle, continuous, drift-free idle breathing motion to Obsidian's **native 
 
 This plugin does **not** replace the native Graph View or modify global prototypes. Your existing node colors, sizes, labels, edge styling, and third-party styling plugins (such as Graph Styler) stay completely intact.
 
-<!-- Replace the line below with a short demo GIF once uploaded -->
-<!-- ![Demo](assets/demo.gif) -->
+
+https://github.com/user-attachments/assets/e66da2f3-a295-42ee-a852-68cc3aa24cf1
+
+
 
 ## Features
 
