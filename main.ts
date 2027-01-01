@@ -1,4 +1,4 @@
-import { App, Plugin, PluginSettingTab, Setting, WorkspaceLeaf } from "obsidian";
+import { App, Plugin, PluginSettingTab, SettingDefinitionItem, WorkspaceLeaf } from "obsidian";
 
 /**
  * Intensity presets expressed as maximum displacement in Obsidian graph world coordinates.
@@ -178,12 +178,12 @@ function normalizeSettings(raw: Partial<GraphIdleAnimationSettings> | null | und
 
 	const intensity: IntensityPreset =
 		typeof raw.intensity === "string" && raw.intensity in INTENSITY_AMPLITUDE
-			? (raw.intensity as IntensityPreset)
+			? raw.intensity
 			: DEFAULT_SETTINGS.intensity;
 
 	const speed: SpeedPreset =
 		typeof raw.speed === "string" && raw.speed in SPEED_FREQUENCY
-			? (raw.speed as SpeedPreset)
+			? raw.speed
 			: DEFAULT_SETTINGS.speed;
 
 	const idleDelayMs =
@@ -910,142 +910,210 @@ class GraphIdleAnimationSettingTab extends PluginSettingTab {
 		super(app, plugin);
 	}
 
-	display(): void {
-		const { containerEl } = this;
-		containerEl.empty();
+	getControlValue(key: string): unknown {
+		switch (key) {
+			case "enabled":
+				return this.plugin.settings.enabled;
+			case "intensity":
+				return this.plugin.settings.intensity;
+			case "speed":
+				return this.plugin.settings.speed;
+			case "idleDelayMs":
+				return this.plugin.settings.idleDelayMs;
+			case "pauseDuringInteraction":
+				return this.plugin.settings.pauseDuringInteraction;
+			case "pauseHoveredNode":
+				return this.plugin.settings.pauseHoveredNode;
+			case "resumeTransition":
+				return this.plugin.settings.resumeTransition;
+			case "respectReducedMotion":
+				return this.plugin.settings.respectReducedMotion;
+			default:
+				return undefined;
+		}
+	}
 
-		new Setting(containerEl).setName("Animation").setHeading();
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		switch (key) {
+			case "enabled":
+				if (typeof value === "boolean") this.plugin.settings.enabled = value;
+				break;
+			case "intensity":
+				if (typeof value === "string" && value in INTENSITY_AMPLITUDE) {
+					this.plugin.settings.intensity = value as IntensityPreset;
+				}
+				break;
+			case "speed":
+				if (typeof value === "string" && value in SPEED_FREQUENCY) {
+					this.plugin.settings.speed = value as SpeedPreset;
+				}
+				break;
+			case "idleDelayMs":
+				if (typeof value === "number" && Number.isFinite(value)) {
+					this.plugin.settings.idleDelayMs = Math.min(
+						MAX_IDLE_DELAY_MS,
+						Math.max(MIN_IDLE_DELAY_MS, value)
+					);
+				}
+				break;
+			case "pauseDuringInteraction":
+				if (typeof value === "boolean") this.plugin.settings.pauseDuringInteraction = value;
+				break;
+			case "pauseHoveredNode":
+				if (typeof value === "boolean") this.plugin.settings.pauseHoveredNode = value;
+				break;
+			case "resumeTransition":
+				if (value === "smooth" || value === "instant") {
+					this.plugin.settings.resumeTransition = value;
+				}
+				break;
+			case "respectReducedMotion":
+				if (typeof value === "boolean") this.plugin.settings.respectReducedMotion = value;
+				break;
+			default:
+				return;
+		}
 
-		new Setting(containerEl)
-			.setName("Enable animation")
-			.setDesc("Add subtle idle breathing motion to native 2D Graph Views.")
-			.addToggle((toggle) =>
-				toggle.setValue(this.plugin.settings.enabled).onChange(async (value) => {
-					this.plugin.settings.enabled = value;
-					await this.plugin.saveSettings();
-					this.plugin.onRuntimeStateChanged();
-				})
-			);
+		await this.plugin.saveSettings();
+		this.plugin.onRuntimeStateChanged();
+	}
 
-		new Setting(containerEl)
-			.setName("Animation intensity")
-			.setDesc("Maximum node displacement around each node's original position.")
-			.addDropdown((dropdown) =>
-				dropdown
-					.addOption("ultra-low", "Ultra Low")
-					.addOption("very-low", "Very Low")
-					.addOption("low", "Low")
-					.addOption("medium", "Medium (Default)")
-					.addOption("high", "High")
-					.addOption("very-high", "Very High")
-					.addOption("ultra-high", "Ultra High")
-					.setValue(this.plugin.settings.intensity)
-					.onChange(async (value) => {
-						this.plugin.settings.intensity = value as IntensityPreset;
-						await this.plugin.saveSettings();
-						this.plugin.onRuntimeStateChanged();
-					})
-			);
-
-		new Setting(containerEl)
-			.setName("Animation speed")
-			.setDesc("How quickly nodes move through their organic motion cycles.")
-			.addDropdown((dropdown) =>
-				dropdown
-					.addOption("ultra-slow", "Ultra Slow")
-					.addOption("very-slow", "Very Slow")
-					.addOption("slow", "Slow")
-					.addOption("moderate", "Moderate (Default)")
-					.addOption("fast", "Fast")
-					.addOption("very-fast", "Very Fast")
-					.addOption("ultra-fast", "Ultra Fast")
-					.setValue(this.plugin.settings.speed)
-					.onChange(async (value) => {
-						this.plugin.settings.speed = value as SpeedPreset;
-						await this.plugin.saveSettings();
-						this.plugin.onRuntimeStateChanged();
-					})
-			);
-
-		new Setting(containerEl).setName("Interaction").setHeading();
-
-		new Setting(containerEl)
-			.setName("Idle delay")
-			.setDesc("Time in milliseconds to wait after interaction before resuming (when global pause is enabled).")
-			.addSlider((slider) =>
-				slider
-					.setLimits(MIN_IDLE_DELAY_MS, MAX_IDLE_DELAY_MS, 250)
-					.setValue(this.plugin.settings.idleDelayMs)
-					.setDynamicTooltip()
-					.onChange(async (value) => {
-						this.plugin.settings.idleDelayMs = value;
-						await this.plugin.saveSettings();
-						this.plugin.onRuntimeStateChanged();
-					})
-			);
-
-		new Setting(containerEl)
-			.setName("Pause during interaction")
-			.setDesc("Globally pause the entire graph animation while moving the pointer, zooming, or panning.")
-			.addToggle((toggle) =>
-				toggle.setValue(this.plugin.settings.pauseDuringInteraction).onChange(async (value) => {
-					this.plugin.settings.pauseDuringInteraction = value;
-					await this.plugin.saveSettings();
-					this.plugin.onRuntimeStateChanged();
-				})
-			);
-
-		new Setting(containerEl)
-			.setName("Pause hovered node")
-			.setDesc("Smoothly pause only the node under the pointer while other nodes keep moving.")
-			.addToggle((toggle) =>
-				toggle.setValue(this.plugin.settings.pauseHoveredNode).onChange(async (value) => {
-					this.plugin.settings.pauseHoveredNode = value;
-					await this.plugin.saveSettings();
-					this.plugin.onRuntimeStateChanged();
-				})
-			);
-
-		new Setting(containerEl)
-			.setName("Resume transition")
-			.setDesc("Fade motion in smoothly or start immediately after a global pause.")
-			.addDropdown((dropdown) =>
-				dropdown
-					.addOption("smooth", "Smooth (Default)")
-					.addOption("instant", "Instant")
-					.setValue(this.plugin.settings.resumeTransition)
-					.onChange(async (value) => {
-						this.plugin.settings.resumeTransition = value as ResumeTransition;
-						await this.plugin.saveSettings();
-						this.plugin.onRuntimeStateChanged();
-					})
-			);
-
-		new Setting(containerEl).setName("Accessibility").setHeading();
-
-		new Setting(containerEl)
-			.setName("Respect reduced motion preference")
-			.setDesc("Automatically disable animation when the OS requests reduced motion.")
-			.addToggle((toggle) =>
-				toggle.setValue(this.plugin.settings.respectReducedMotion).onChange(async (value) => {
-					this.plugin.settings.respectReducedMotion = value;
-					await this.plugin.saveSettings();
-					this.plugin.onRuntimeStateChanged();
-				})
-			);
-
-		new Setting(containerEl).setName("Maintenance").setHeading();
-
-		new Setting(containerEl)
-			.setName("Restore default settings")
-			.setDesc("Reset all settings to their default v1.1.1 values.")
-			.addButton((button) =>
-				button.setButtonText("Restore defaults").onClick(async () => {
-					this.plugin.settings = { ...DEFAULT_SETTINGS };
-					await this.plugin.saveSettings();
-					this.plugin.onRuntimeStateChanged();
-					this.display();
-				})
-			);
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		return [
+			{
+				type: "group",
+				heading: "Animation",
+				items: [
+					{
+						name: "Enable animation",
+						desc: "Add subtle idle breathing motion to native 2D Graph Views.",
+						control: {
+							type: "toggle",
+							key: "enabled",
+							defaultValue: DEFAULT_SETTINGS.enabled,
+						},
+					},
+					{
+						name: "Animation intensity",
+						desc: "Maximum node displacement around each node's original position.",
+						control: {
+							type: "dropdown",
+							key: "intensity",
+							defaultValue: DEFAULT_SETTINGS.intensity,
+							options: {
+								"ultra-low": "Ultra Low",
+								"very-low": "Very Low",
+								low: "Low",
+								medium: "Medium (Default)",
+								high: "High",
+								"very-high": "Very High",
+								"ultra-high": "Ultra High",
+							},
+						},
+					},
+					{
+						name: "Animation speed",
+						desc: "How quickly nodes move through their organic motion cycles.",
+						control: {
+							type: "dropdown",
+							key: "speed",
+							defaultValue: DEFAULT_SETTINGS.speed,
+							options: {
+								"ultra-slow": "Ultra Slow",
+								"very-slow": "Very Slow",
+								slow: "Slow",
+								moderate: "Moderate (Default)",
+								fast: "Fast",
+								"very-fast": "Very Fast",
+								"ultra-fast": "Ultra Fast",
+							},
+						},
+					},
+				],
+			},
+			{
+				type: "group",
+				heading: "Interaction",
+				items: [
+					{
+						name: "Idle delay",
+						desc: "Time in milliseconds to wait after interaction before resuming (when global pause is enabled).",
+						control: {
+							type: "slider",
+							key: "idleDelayMs",
+							defaultValue: DEFAULT_SETTINGS.idleDelayMs,
+							min: MIN_IDLE_DELAY_MS,
+							max: MAX_IDLE_DELAY_MS,
+							step: 250,
+							displayFormat: (value) => `${value} ms`,
+						},
+					},
+					{
+						name: "Pause during interaction",
+						desc: "Globally pause the entire graph animation while moving the pointer, zooming, or panning.",
+						control: {
+							type: "toggle",
+							key: "pauseDuringInteraction",
+							defaultValue: DEFAULT_SETTINGS.pauseDuringInteraction,
+						},
+					},
+					{
+						name: "Pause hovered node",
+						desc: "Lock the hovered node at its current rendered position while other nodes keep moving.",
+						control: {
+							type: "toggle",
+							key: "pauseHoveredNode",
+							defaultValue: DEFAULT_SETTINGS.pauseHoveredNode,
+						},
+					},
+					{
+						name: "Resume transition",
+						desc: "Fade motion in smoothly or start immediately after a global pause.",
+						control: {
+							type: "dropdown",
+							key: "resumeTransition",
+							defaultValue: DEFAULT_SETTINGS.resumeTransition,
+							options: {
+								smooth: "Smooth (Default)",
+								instant: "Instant",
+							},
+						},
+					},
+				],
+			},
+			{
+				type: "group",
+				heading: "Accessibility",
+				items: [
+					{
+						name: "Respect reduced motion preference",
+						desc: "Automatically disable animation when the OS requests reduced motion.",
+						control: {
+							type: "toggle",
+							key: "respectReducedMotion",
+							defaultValue: DEFAULT_SETTINGS.respectReducedMotion,
+						},
+					},
+				],
+			},
+			{
+				type: "group",
+				heading: "Maintenance",
+				items: [
+					{
+						name: "Restore default settings",
+						desc: "Reset all settings to their default values.",
+						action: () => {
+							void (async () => {
+								this.plugin.settings = { ...DEFAULT_SETTINGS };
+								await this.plugin.saveSettings();
+								this.plugin.onRuntimeStateChanged();
+								this.update();
+							})();
+						},
+					},
+				],
+			},
+		];
 	}
 }
